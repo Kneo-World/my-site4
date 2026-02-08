@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>ITD Clone - Nowkie Style</title>
+    <style>
+        body { background: #000; color: #fff; font-family: sans-serif; margin: 0; display: flex; flex-direction: column; align-items: center; }
+        .container { width: 100%; max-width: 500px; border-left: 1px solid #333; border-right: 1px solid #333; min-height: 100vh; }
+        
+        /* Рисовалка на баннере */
+        #bannerCanvas { background: #111; width: 100%; height: 200px; cursor: crosshair; touch-action: none; }
+        
+        .profile-info { padding: 20px; position: relative; border-bottom: 1px solid #333; }
+        .emoji-avatar { font-size: 80px; margin-top: -60px; background: #000; border-radius: 50%; display: inline-block; padding: 10px; }
+        
+        .post { padding: 15px; border-bottom: 1px solid #222; }
+        .post-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+        .btn-draw { background: #fff; color: #000; border: none; padding: 5px 10px; cursor: pointer; font-weight: bold; margin: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <canvas id="bannerCanvas" width="500" height="200"></canvas>
+    <button class="btn-draw" onclick="clearCanvas()">Стереть каракули</button>
+
+    <div class="profile-info">
+        <div class="emoji-avatar">👽</div> <h2>User_404</h2>
+        <p>Клан Пришельцев. Рисую на баннерах за еду.</p>
+    </div>
+
+    <div class="post">
+        <div class="post-header"><span>🤡</span> <b>Nowkie_Fan</b></div>
+        <div class="post-content">Ребята, итд.com — это просто хаос. И мне это нравится!</div>
+    </div>
+
+    <div class="post">
+        <div class="post-header"><span>🐸</span> <b>Pepeman</b></div>
+        <div class="post-content">Кто-нибудь видел мой клан? Потерялся в ветке обсуждения...</div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('bannerCanvas');
+    const ctx = canvas.getContext('2d');
+    let painting = false;
+
+    // Настройки кисти
+    ctx.strokeStyle = '#00ff00';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+
+    function startPosition(e) { painting = true; draw(e); }
+    function finishedPosition() { painting = false; ctx.beginPath(); }
+    
+    function draw(e) {
+        if (!painting) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX || e.touches[0].clientX) - rect.left;
+        const y = (e.clientY || e.touches[0].clientY) - rect.top;
+
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+    }
+
+    function clearCanvas() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
+
+    canvas.addEventListener('mousedown', startPosition);
+    canvas.addEventListener('mouseup', finishedPosition);
+    canvas.addEventListener('mousemove', draw);
+    canvas.addEventListener('touchstart', startPosition);
+    canvas.addEventListener('touchend', finishedPosition);
+    canvas.addEventListener('touchmove', draw);
+</script>
+
+</body>
+</html>
