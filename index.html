@@ -3,259 +3,331 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ITD.COM | FULL CLONE</title>
+    <title>ITD.COM | ULTIMATE EDITION</title>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, limit, updateDoc, doc, increment } 
+               from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        // Твой конфиг
+        const firebaseConfig = {
+            apiKey: "AIzaSyA07Xc0jZKBAIee0RT9KdJb76l7DpVXYUk",
+            authDomain: "itdsite-8005a.firebaseapp.com",
+            projectId: "itdsite-8005a",
+            storageBucket: "itdsite-8005a.firebasestorage.app",
+            messagingSenderId: "844281239992",
+            appId: "1:844281239992:web:897fc94d58249cb28ad74d"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // --- Внутреннее состояние системы ---
+        const state = {
+            user: {
+                emoji: localStorage.getItem('itd_emoji') || null,
+                name: localStorage.getItem('itd_name') || 'Анон_' + Math.floor(Math.random()*999),
+                karma: parseInt(localStorage.getItem('itd_karma')) || 0
+            },
+            currentTab: 'feed',
+            brush: { color: '#00ff41', size: 5 }
+        };
+
+        // --- UI Контроллер ---
+        const UI = {
+            screens: {
+                auth: document.getElementById('screen-auth'),
+                app: document.getElementById('screen-app')
+            },
+            elements: {
+                feed: document.getElementById('feed-container'),
+                chat: document.getElementById('chat-container'),
+                nav: document.querySelectorAll('.nav-item'),
+                avatar: document.getElementById('user-avatar'),
+                name: document.getElementById('user-name-label')
+            },
+            switch(screen) {
+                Object.values(this.screens).forEach(s => s.classList.remove('active'));
+                this.screens[screen].classList.add('active');
+            }
+        };
+
+        // --- Инициализация ---
+        window.addEventListener('DOMContentLoaded', () => {
+            if (state.user.emoji) {
+                initApp();
+            } else {
+                UI.switch('auth');
+                setupEmojiPicker();
+            }
+            setupNavigation();
+            initDrawingEngine();
+        });
+
+        function setupEmojiPicker() {
+            const grid = document.getElementById('emoji-grid');
+            const emojis = ['🤡','💀','👽','🤖','🐸','👺','🐱','🔥','👻','💎','🧬','🧿'];
+            grid.innerHTML = emojis.map(e => `<div class="emoji-opt">${e}</div>`).join('');
+            
+            grid.querySelectorAll('.emoji-opt').forEach(opt => {
+                opt.onclick = () => {
+                    state.user.emoji = opt.innerText;
+                    localStorage.setItem('itd_emoji', state.user.emoji);
+                    localStorage.setItem('itd_name', state.user.name);
+                    initApp();
+                };
+            });
+        }
+
+        function initApp() {
+            UI.switch('app');
+            UI.elements.avatar.innerText = state.user.emoji;
+            UI.elements.name.innerText = state.user.name;
+            syncFeed();
+            syncChat();
+        }
+
+        // --- Навигация (Tabs) ---
+        function setupNavigation() {
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.onclick = () => {
+                    const target = btn.dataset.target;
+                    document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+                    document.getElementById('tab-' + target).classList.remove('hidden');
+                };
+            });
+        }
+
+        // --- Движок Рисования (Canvas 2.0) ---
+        function initDrawingEngine() {
+            const canvas = document.getElementById('main-canvas');
+            const ctx = canvas.getContext('2d');
+            let drawing = false;
+
+            const resize = () => {
+                canvas.width = canvas.parentElement.offsetWidth;
+                canvas.height = canvas.parentElement.offsetHeight;
+            };
+            window.onresize = resize; resize();
+
+            const start = (e) => { drawing = true; draw(e); };
+            const stop = () => { drawing = false; ctx.beginPath(); };
+            
+            const draw = (e) => {
+                if (!drawing) return;
+                const rect = canvas.getBoundingClientRect();
+                const x = (e.clientX || e.touches[0].clientX) - rect.left;
+                const y = (e.clientY || e.touches[0].clientY) - rect.top;
+
+                ctx.lineWidth = state.brush.size;
+                ctx.lineCap = 'round';
+                ctx.strokeStyle = state.brush.color;
+
+                ctx.lineTo(x, y);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+            };
+
+            canvas.onmousedown = start; canvas.ontouchstart = start;
+            canvas.onmousemove = draw; canvas.ontouchmove = draw;
+            window.onmouseup = stop; window.ontouchend = stop;
+
+            window.setBrush = (c) => state.brush.color = c;
+            window.clearCanvas = () => ctx.clearRect(0,0, canvas.width, canvas.height);
+        }
+
+        // --- Firebase: Лента и Посты ---
+        async function publishPost() {
+            const text = document.getElementById('post-text').value;
+            if (!text.trim()) return;
+
+            await addDoc(collection(db, "posts"), {
+                author: state.user.name,
+                emoji: state.user.emoji,
+                content: text,
+                timestamp: Date.now(),
+                likes: 0
+            });
+            document.getElementById('post-text').value = '';
+            showToast("Пост улетел в бездну!");
+        }
+        window.publishPost = publishPost;
+
+        function syncFeed() {
+            const q = query(collection(db, "posts"), orderBy("timestamp", "desc"), limit(30));
+            onSnapshot(q, (snap) => {
+                UI.elements.feed.innerHTML = '';
+                snap.forEach(docSnap => {
+                    const post = docSnap.data();
+                    const id = docSnap.id;
+                    const card = document.createElement('div');
+                    card.className = 'post-card';
+                    card.innerHTML = `
+                        <div class="post-header">
+                            <span class="p-emoji">${post.emoji}</span>
+                            <span class="p-user">${post.author}</span>
+                        </div>
+                        <div class="post-content">${post.content}</div>
+                        <div class="post-footer">
+                            <button onclick="likePost('${id}')">🔼 ${post.likes || 0}</button>
+                            <span>${new Date(post.timestamp).toLocaleTimeString()}</span>
+                        </div>
+                    `;
+                    UI.elements.feed.appendChild(card);
+                });
+            });
+        }
+
+        window.likePost = async (id) => {
+            const ref = doc(db, "posts", id);
+            await updateDoc(ref, { likes: increment(1) });
+        };
+
+        // --- Чат ---
+        async function sendChat() {
+            const input = document.getElementById('chat-input');
+            if (!input.value.trim()) return;
+            await addDoc(collection(db, "chat"), {
+                u: state.user.name,
+                e: state.user.emoji,
+                m: input.value,
+                t: Date.now()
+            });
+            input.value = '';
+        }
+        window.sendChat = sendChat;
+
+        function syncChat() {
+            const q = query(collection(db, "chat"), orderBy("t", "desc"), limit(20));
+            onSnapshot(q, (snap) => {
+                const container = document.getElementById('chat-messages');
+                container.innerHTML = '';
+                snap.forEach(d => {
+                    const m = d.data();
+                    container.innerHTML += `<div class="chat-msg"><b>${m.e} ${m.u}:</b> ${m.m}</div>`;
+                });
+            });
+        }
+
+        function showToast(text) {
+            const t = document.getElementById('toast');
+            t.innerText = text; t.style.display = 'block';
+            setTimeout(() => t.style.display = 'none', 2000);
+        }
+
+    </script>
     <style>
-        :root {
-            --bg: #050505;
-            --card: #111;
-            --accent: #00ff41;
-            --text: #ffffff;
-            --border: #222;
-        }
-
-        body {
-            background-color: var(--bg);
-            color: var(--text);
-            font-family: 'Courier New', Courier, monospace; /* Стиль хакера-Новки */
-            margin: 0;
-            display: flex;
-            justify-content: center;
-        }
-
-        #app {
-            width: 100%;
-            max-width: 600px;
-            min-height: 100vh;
-            border-left: 1px solid var(--border);
-            border-right: 1px solid var(--border);
-            position: relative;
-        }
-
-        /* --- Screens --- */
-        .screen { display: none; padding: 20px; }
-        .active { display: block; }
-
-        /* --- Auth --- */
-        #auth-screen { text-align: center; margin-top: 20vh; }
-        .emoji-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 15px;
-            margin: 30px 0;
-        }
-        .emoji-btn {
-            font-size: 2.5rem;
-            background: var(--card);
-            border: 1px solid var(--border);
-            cursor: pointer;
-            padding: 15px;
-            border-radius: 12px;
-            transition: 0.2s;
-        }
-        .emoji-btn:hover { border-color: var(--accent); transform: scale(1.1); }
-
-        /* --- Header & Canvas --- */
-        .banner-wrap { position: relative; height: 220px; background: #000; overflow: hidden; }
-        canvas { width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
-        .controls {
-            position: absolute; bottom: 10px; left: 10px; 
-            display: flex; gap: 10px; background: rgba(0,0,0,0.6); padding: 8px; border-radius: 20px;
-        }
-        .color-dot { width: 25px; height: 25px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
-
-        /* --- Profile Info --- */
-        .profile-bar { display: flex; align-items: flex-end; padding: 0 20px; margin-top: -40px; }
-        .big-avatar { 
-            font-size: 60px; background: var(--bg); border: 5px solid var(--bg);
-            border-radius: 50%; width: 100px; height: 100px; display: flex; justify-content: center; align-items: center;
-        }
-
-        /* --- Feed & Posts --- */
-        .post-input-area { padding: 20px; border-bottom: 5px solid var(--card); }
-        textarea {
-            width: 100%; background: #181818; border: 1px solid var(--border);
-            color: #fff; padding: 12px; border-radius: 10px; resize: none; font-size: 16px;
-        }
-        .send-btn {
-            background: var(--accent); color: #000; border: none; padding: 10px 25px;
-            border-radius: 20px; font-weight: bold; cursor: pointer; margin-top: 10px; float: right;
-        }
+        :root { --p: #00ff41; --b: #080808; --s: #151515; --t: #ffffff; }
+        body { background: var(--b); color: var(--t); font-family: 'Consolas', monospace; margin: 0; overflow-x: hidden; }
+        .hidden { display: none !important; }
+        .active { display: block !important; }
         
-        .post { padding: 20px; border-bottom: 1px solid var(--border); animation: slide 0.3s ease; }
-        .post-head { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; font-weight: bold; }
-        .post-body { line-height: 1.5; color: #ccc; }
+        /* Screens */
+        #screen-auth { text-align: center; padding-top: 15vh; }
+        #emoji-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 300px; margin: 20px auto; }
+        .emoji-opt { font-size: 40px; cursor: pointer; background: var(--s); padding: 10px; border-radius: 10px; border: 1px solid #333; }
+        .emoji-opt:hover { border-color: var(--p); transform: scale(1.1); }
 
-        @keyframes slide { from { opacity: 0; transform: translateX(-10px); } }
+        #screen-app { max-width: 600px; margin: 0 auto; border: 1px solid #222; min-height: 100vh; background: #000; }
+        
+        /* Header & Drawing */
+        .canvas-area { height: 250px; position: relative; background: #000; border-bottom: 2px solid var(--p); }
+        #main-canvas { width: 100%; height: 100%; touch-action: none; }
+        .brush-panel { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.8); padding: 5px; border-radius: 10px; display: flex; gap: 5px; }
+        .clr { width: 20px; height: 20px; border-radius: 50%; cursor: pointer; border: 1px solid #fff; }
+
+        /* Profile Info */
+        .user-strip { display: flex; align-items: center; padding: 15px; background: var(--s); gap: 15px; }
+        #user-avatar { font-size: 50px; }
+        
+        /* Navigation */
+        .nav { display: flex; border-bottom: 1px solid #333; }
+        .nav-btn { flex: 1; padding: 15px; background: none; border: none; color: #fff; cursor: pointer; font-weight: bold; }
+        .nav-btn:hover { background: #111; color: var(--p); }
+
+        /* Feed & Chat */
+        .post-input-box { padding: 15px; background: var(--s); }
+        textarea { width: 100%; background: #000; color: var(--p); border: 1px solid #333; padding: 10px; border-radius: 5px; box-sizing: border-box; }
+        .main-btn { width: 100%; padding: 10px; background: var(--p); color: #000; font-weight: bold; border: none; margin-top: 5px; cursor: pointer; }
+
+        .post-card { padding: 15px; border-bottom: 1px solid #222; animation: fadeIn 0.4s; }
+        .p-emoji { font-size: 24px; }
+        .p-user { font-weight: bold; color: var(--p); margin-left: 10px; }
+        .post-footer { display: flex; justify-content: space-between; font-size: 12px; color: #666; margin-top: 10px; }
+        .post-footer button { background: none; border: 1px solid #444; color: #fff; cursor: pointer; border-radius: 5px; }
+
+        #chat-messages { height: 400px; overflow-y: auto; padding: 10px; display: flex; flex-direction: column-reverse; }
+        .chat-msg { margin-bottom: 10px; padding: 5px; border-left: 2px solid var(--p); background: #0a0a0a; }
+
+        #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--p); color: #000; padding: 10px 20px; border-radius: 20px; display: none; z-index: 100; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
     </style>
 </head>
 <body>
 
-<div id="app">
-    <div id="auth-screen" class="screen active">
-        <h1>ITD.COM <span style="color: var(--accent)">BETA</span></h1>
-        <p>КЛАН — ЭТО НАВСЕГДА. ВЫБИРАЙ:</p>
-        <div class="emoji-grid" id="picker">
-            <button class="emoji-btn">🤡</button><button class="emoji-btn">💀</button>
-            <button class="emoji-btn">👺</button><button class="emoji-btn">👽</button>
-            <button class="emoji-btn">🐱</button><button class="emoji-btn">🐸</button>
-            <button class="emoji-btn">🤖</button><button class="emoji-btn">🔥</button>
-        </div>
+    <div id="toast"></div>
+
+    <div id="screen-auth" class="screen">
+        <h1 style="color: var(--p); font-size: 3rem;">ИТД.COM</h1>
+        <p>КЛАН — ЭТО СУДЬБА. ВЫБЕРИ ОДИН РАЗ:</p>
+        <div id="emoji-grid"></div>
     </div>
 
-    <div id="main-screen" class="screen">
-        <div class="banner-wrap">
-            <canvas id="canvas"></canvas>
-            <div class="controls">
-                <div class="color-dot" style="background: #00ff41" onclick="setClr('#00ff41')"></div>
-                <div class="color-dot" style="background: #ff0055" onclick="setClr('#ff0055')"></div>
-                <div class="color-dot" style="background: #00a2ff" onclick="setClr('#00a2ff')"></div>
-                <button onclick="clearCnv()" style="background:none; border:1px solid #fff; color:#fff; border-radius:10px; cursor:pointer;">X</button>
+    <div id="screen-app" class="screen">
+        <div class="canvas-area">
+            <canvas id="main-canvas"></canvas>
+            <div class="brush-panel">
+                <div class="clr" style="background: #00ff41" onclick="setBrush('#00ff41')"></div>
+                <div class="clr" style="background: #ff0044" onclick="setBrush('#ff0044')"></div>
+                <div class="clr" style="background: #0088ff" onclick="setBrush('#0088ff')"></div>
+                <div class="clr" style="background: #ffffff" onclick="setBrush('#ffffff')"></div>
+                <button onclick="clearCanvas()" style="background:none; border:none; color:#fff; cursor:pointer;">✖</button>
             </div>
         </div>
 
-        <div class="profile-bar">
-            <div class="big-avatar" id="my-avatar">👽</div>
-            <div style="margin-left: 15px; padding-bottom: 10px;">
-                <b id="my-name">User_Nowkie</b><br>
-                <small style="color: var(--accent)">online</small>
+        <div class="user-strip">
+            <div id="user-avatar">?</div>
+            <div>
+                <div id="user-name-label" style="font-weight: bold; font-size: 1.2rem;"></div>
+                <div style="font-size: 0.8rem; color: var(--p);">Status: LEGEND</div>
             </div>
         </div>
 
-        <div class="post-input-area">
-            <textarea id="msg" placeholder="Напиши что-нибудь в историю..."></textarea>
-            <button class="send-btn" id="send-btn">ОТПРАВИТЬ</button>
-            <div style="clear:both;"></div>
+        <div class="nav">
+            <button class="nav-btn" data-target="feed">ЛЕНТА</button>
+            <button class="nav-btn" data-target="chat">ЧАТ</button>
+            <button class="nav-btn" data-target="draw">ИНФО</button>
         </div>
 
-        <div id="feed"></div>
+        <div id="tab-feed" class="tab-content">
+            <div class="post-input-box">
+                <textarea id="post-text" placeholder="Напиши что-то умное... или нет." rows="3"></textarea>
+                <button class="main-btn" onclick="publishPost()">ЗАПОСТИТЬ</button>
+            </div>
+            <div id="feed-container"></div>
+        </div>
+
+        <div id="tab-chat" class="tab-content hidden">
+            <div id="chat-messages"></div>
+            <div class="post-input-box">
+                <input type="text" id="chat-input" placeholder="Сообщение в чат..." style="width: 75%; padding: 10px; background:#000; border:1px solid #333; color:#fff;">
+                <button onclick="sendChat()" style="width: 20%; padding: 10px; background:var(--p);">-></button>
+            </div>
+        </div>
+
+        <div id="tab-draw" class="tab-content hidden" style="padding: 20px;">
+            <h3>О проекте итд.com</h3>
+            <p>Это полная копия системы Nowkie.</p>
+            <ul>
+                <li>Рисуй на баннере — это видят все.</li>
+                <li>Вступай в кланы через эмодзи.</li>
+                <li>Набирай карму за крутые посты.</li>
+            </ul>
+            <p style="color: #444;">Build: 2.0.1-stable</p>
+        </div>
     </div>
-</div>
-
-<script type="module">
-    // --- ИНИЦИАЛИЗАЦИЯ FIREBASE ---
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-    import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, limit } 
-           from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-
-    const firebaseConfig = {
-        apiKey: "AIzaSyA07Xc0jZKBAIee0RT9KdJb76l7DpVXYUk",
-        authDomain: "itdsite-8005a.firebaseapp.com",
-        projectId: "itdsite-8005a",
-        storageBucket: "itdsite-8005a.firebasestorage.app",
-        messagingSenderId: "844281239992",
-        appId: "1:844281239992:web:897fc94d58249cb28ad74d"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
-
-    // --- ЛОГИКА ПРИЛОЖЕНИЯ ---
-    let userEmoji = localStorage.getItem('itd_emoji');
-    let userName = 'User_' + Math.floor(Math.random() * 9000);
-
-    const authScreen = document.getElementById('auth-screen');
-    const mainScreen = document.getElementById('main-screen');
-
-    // Проверка входа
-    if (userEmoji) {
-        startApp();
-    } else {
-        document.querySelectorAll('.emoji-btn').forEach(btn => {
-            btn.onclick = () => {
-                userEmoji = btn.innerText;
-                localStorage.setItem('itd_emoji', userEmoji);
-                startApp();
-            };
-        });
-    }
-
-    function startApp() {
-        authScreen.classList.remove('active');
-        mainScreen.classList.add('active');
-        document.getElementById('my-avatar').innerText = userEmoji;
-        document.getElementById('my-name').innerText = userName;
-        initCanvas();
-        loadPosts();
-    }
-
-    // --- КАНВАС (РИСОВАЛКА) ---
-    let brushColor = '#00ff41';
-    window.setClr = (c) => brushColor = c;
-
-    function initCanvas() {
-        const cvs = document.getElementById('canvas');
-        const ctx = cvs.getContext('2d');
-        cvs.width = cvs.offsetWidth;
-        cvs.height = cvs.offsetHeight;
-
-        let drawing = false;
-        const getXY = (e) => {
-            const r = cvs.getBoundingClientRect();
-            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-            return [clientX - r.left, clientY - r.top];
-        };
-
-        const draw = (e) => {
-            if (!drawing) return;
-            const [x, y] = getXY(e);
-            ctx.lineWidth = 3;
-            ctx.lineCap = 'round';
-            ctx.strokeStyle = brushColor;
-            ctx.lineTo(x, y);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(x, y);
-        };
-
-        cvs.onmousedown = (e) => { drawing = true; ctx.beginPath(); draw(e); };
-        cvs.ontouchstart = (e) => { drawing = true; ctx.beginPath(); draw(e); };
-        window.onmouseup = () => drawing = false;
-        window.ontouchend = () => drawing = false;
-        cvs.onmousemove = draw;
-        cvs.ontouchmove = draw;
-
-        window.clearCnv = () => ctx.clearRect(0, 0, cvs.width, cvs.height);
-    }
-
-    // --- РАБОТА С БАЗОЙ (FIREBASE) ---
-    async function sendPost() {
-        const text = document.getElementById('msg').value;
-        if (!text.trim()) return;
-
-        try {
-            await addDoc(collection(db, "posts"), {
-                name: userName,
-                emoji: userEmoji,
-                content: text,
-                time: Date.now()
-            });
-            document.getElementById('msg').value = '';
-        } catch (e) {
-            console.error("Ошибка Firebase: ", e);
-            alert("Нужно настроить Rules в Firebase Console!");
-        }
-    }
-
-    document.getElementById('send-btn').onclick = sendPost;
-
-    function loadPosts() {
-        const q = query(collection(db, "posts"), orderBy("time", "desc"), limit(50));
-        onSnapshot(q, (snap) => {
-            const feed = document.getElementById('feed');
-            feed.innerHTML = '';
-            snap.forEach(doc => {
-                const data = doc.data();
-                feed.innerHTML += `
-                    <div class="post">
-                        <div class="post-head"><span>${data.emoji}</span> ${data.name}</div>
-                        <div class="post-body">${data.content}</div>
-                    </div>
-                `;
-            });
-        });
-    }
-</script>
 
 </body>
 </html>
