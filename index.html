@@ -3,366 +3,257 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ITD.COM CLONE | BY NOWKIE VIBE</title>
+    <title>ITD.COM | FULL CLONE</title>
     <style>
-        /* --- CSS STYLES --- */
         :root {
-            --bg: #0a0a0a;
-            --card: #141414;
-            --accent: #00ff41; /* Матричный зеленый */
-            --text: #eee;
-            --border: #333;
+            --bg: #050505;
+            --card: #111;
+            --accent: #00ff41;
+            --text: #ffffff;
+            --border: #222;
         }
 
         body {
             background-color: var(--bg);
             color: var(--text);
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-family: 'Courier New', Courier, monospace; /* Стиль хакера-Новки */
             margin: 0;
             display: flex;
             justify-content: center;
-            overflow-x: hidden;
         }
 
         #app {
             width: 100%;
             max-width: 600px;
-            background: var(--bg);
             min-height: 100vh;
             border-left: 1px solid var(--border);
             border-right: 1px solid var(--border);
-            padding-bottom: 50px;
+            position: relative;
         }
 
-        /* Экран регистрации */
-        #auth-screen {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            text-align: center;
-        }
+        /* --- Screens --- */
+        .screen { display: none; padding: 20px; }
+        .active { display: block; }
 
+        /* --- Auth --- */
+        #auth-screen { text-align: center; margin-top: 20vh; }
         .emoji-grid {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
             gap: 15px;
-            margin-top: 20px;
+            margin: 30px 0;
         }
-
-        .emoji-item {
-            font-size: 2rem;
-            cursor: pointer;
-            padding: 10px;
+        .emoji-btn {
+            font-size: 2.5rem;
+            background: var(--card);
             border: 1px solid var(--border);
-            border-radius: 10px;
-            transition: 0.3s;
-        }
-
-        .emoji-item:hover {
-            background: var(--accent);
-            color: #000;
-        }
-
-        /* Профиль */
-        .profile-header {
-            position: relative;
-        }
-
-        #canvas-container {
-            width: 100%;
-            height: 250px;
-            background: #111;
-            position: relative;
-            overflow: hidden;
-        }
-
-        canvas {
-            width: 100%;
-            height: 100%;
-            touch-action: none;
-        }
-
-        .canvas-controls {
-            position: absolute;
-            bottom: 10px;
-            right: 10px;
-            display: flex;
-            gap: 5px;
-            background: rgba(0,0,0,0.7);
-            padding: 5px;
-            border-radius: 5px;
-        }
-
-        .dot {
-            width: 20px;
-            height: 20px;
-            border-radius: 50%;
             cursor: pointer;
-            border: 1px solid #fff;
+            padding: 15px;
+            border-radius: 12px;
+            transition: 0.2s;
+        }
+        .emoji-btn:hover { border-color: var(--accent); transform: scale(1.1); }
+
+        /* --- Header & Canvas --- */
+        .banner-wrap { position: relative; height: 220px; background: #000; overflow: hidden; }
+        canvas { width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+        .controls {
+            position: absolute; bottom: 10px; left: 10px; 
+            display: flex; gap: 10px; background: rgba(0,0,0,0.6); padding: 8px; border-radius: 20px;
+        }
+        .color-dot { width: 25px; height: 25px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
+
+        /* --- Profile Info --- */
+        .profile-bar { display: flex; align-items: flex-end; padding: 0 20px; margin-top: -40px; }
+        .big-avatar { 
+            font-size: 60px; background: var(--bg); border: 5px solid var(--bg);
+            border-radius: 50%; width: 100px; height: 100px; display: flex; justify-content: center; align-items: center;
         }
 
-        .avatar-area {
-            padding: 0 20px;
-            margin-top: -50px;
-            display: flex;
-            align-items: flex-end;
-            gap: 15px;
-        }
-
-        .user-avatar {
-            font-size: 70px;
-            background: var(--bg);
-            border: 4px solid var(--bg);
-            border-radius: 50%;
-            width: 100px;
-            height: 100px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        /* Создание поста */
-        .create-post {
-            padding: 20px;
-            border-bottom: 8px solid var(--card);
-        }
-
+        /* --- Feed & Posts --- */
+        .post-input-area { padding: 20px; border-bottom: 5px solid var(--card); }
         textarea {
-            width: 100%;
-            background: #1a1a1a;
-            border: 1px solid var(--border);
-            color: #fff;
-            padding: 10px;
-            border-radius: 8px;
-            resize: none;
-            box-sizing: border-box;
-            font-size: 1rem;
+            width: 100%; background: #181818; border: 1px solid var(--border);
+            color: #fff; padding: 12px; border-radius: 10px; resize: none; font-size: 16px;
         }
-
-        .post-btn {
-            background: var(--accent);
-            color: #000;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 20px;
-            font-weight: bold;
-            margin-top: 10px;
-            cursor: pointer;
-            float: right;
+        .send-btn {
+            background: var(--accent); color: #000; border: none; padding: 10px 25px;
+            border-radius: 20px; font-weight: bold; cursor: pointer; margin-top: 10px; float: right;
         }
+        
+        .post { padding: 20px; border-bottom: 1px solid var(--border); animation: slide 0.3s ease; }
+        .post-head { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; font-weight: bold; }
+        .post-body { line-height: 1.5; color: #ccc; }
 
-        /* Лента */
-        .feed {
-            display: flex;
-            flex-direction: column;
-        }
-
-        .post-card {
-            padding: 20px;
-            border-bottom: 1px solid var(--border);
-            animation: fadeIn 0.5s ease;
-        }
-
-        .post-meta {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin-bottom: 10px;
-        }
-
-        .post-emoji { font-size: 1.5rem; }
-        .post-username { font-weight: bold; color: var(--accent); }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .hidden { display: none !important; }
+        @keyframes slide { from { opacity: 0; transform: translateX(-10px); } }
     </style>
 </head>
 <body>
 
 <div id="app">
-    <div id="auth-screen">
-        <h1>ИТД.COM</h1>
-        <p>Выбери свой клан навсегда:</p>
-        <div class="emoji-grid" id="emoji-picker">
-            <div class="emoji-item">🤡</div>
-            <div class="emoji-item">💀</div>
-            <div class="emoji-item">🍄</div>
-            <div class="emoji-item">👺</div>
-            <div class="emoji-item">🐱</div>
-            <div class="emoji-item">👽</div>
-            <div class="emoji-item">🐸</div>
-            <div class="emoji-item">🤖</div>
+    <div id="auth-screen" class="screen active">
+        <h1>ITD.COM <span style="color: var(--accent)">BETA</span></h1>
+        <p>КЛАН — ЭТО НАВСЕГДА. ВЫБИРАЙ:</p>
+        <div class="emoji-grid" id="picker">
+            <button class="emoji-btn">🤡</button><button class="emoji-btn">💀</button>
+            <button class="emoji-btn">👺</button><button class="emoji-btn">👽</button>
+            <button class="emoji-btn">🐱</button><button class="emoji-btn">🐸</button>
+            <button class="emoji-btn">🤖</button><button class="emoji-btn">🔥</button>
         </div>
     </div>
 
-    <div id="main-interface" class="hidden">
-        <div class="profile-header">
-            <div id="canvas-container">
-                <canvas id="banner"></canvas>
-                <div class="canvas-controls">
-                    <div class="dot" style="background: #ff0000" onclick="setColor('#ff0000')"></div>
-                    <div class="dot" style="background: #00ff41" onclick="setColor('#00ff41')"></div>
-                    <div class="dot" style="background: #ffffff" onclick="setColor('#ffffff')"></div>
-                    <button onclick="clearCanvas()" style="font-size: 10px;">CLR</button>
-                </div>
-            </div>
-            <div class="avatar-area">
-                <div class="user-avatar" id="my-avatar">👽</div>
-                <div class="user-info">
-                    <h2 id="username-display">User_404</h2>
-                    <span style="color: #666;">Clan Member</span>
-                </div>
+    <div id="main-screen" class="screen">
+        <div class="banner-wrap">
+            <canvas id="canvas"></canvas>
+            <div class="controls">
+                <div class="color-dot" style="background: #00ff41" onclick="setClr('#00ff41')"></div>
+                <div class="color-dot" style="background: #ff0055" onclick="setClr('#ff0055')"></div>
+                <div class="color-dot" style="background: #00a2ff" onclick="setClr('#00a2ff')"></div>
+                <button onclick="clearCnv()" style="background:none; border:1px solid #fff; color:#fff; border-radius:10px; cursor:pointer;">X</button>
             </div>
         </div>
 
-        <div class="create-post">
-            <textarea id="post-input" rows="3" placeholder="Что происходит в твоем клане?"></textarea>
-            <button class="post-btn" onclick="addPost()">Опубликовать</button>
+        <div class="profile-bar">
+            <div class="big-avatar" id="my-avatar">👽</div>
+            <div style="margin-left: 15px; padding-bottom: 10px;">
+                <b id="my-name">User_Nowkie</b><br>
+                <small style="color: var(--accent)">online</small>
+            </div>
+        </div>
+
+        <div class="post-input-area">
+            <textarea id="msg" placeholder="Напиши что-нибудь в историю..."></textarea>
+            <button class="send-btn" id="send-btn">ОТПРАВИТЬ</button>
             <div style="clear:both;"></div>
         </div>
 
-        <div class="feed" id="feed-container">
-            </div>
+        <div id="feed"></div>
     </div>
 </div>
 
-<script>
-    /* --- JS LOGIC --- */
-    const state = {
-        userEmoji: localStorage.getItem('itd_emoji') || null,
-        username: 'Аноним_' + Math.floor(Math.random() * 9999),
-        posts: JSON.parse(localStorage.getItem('itd_posts')) || [
-            { emoji: '🤡', user: 'Nowkie', text: 'Добро пожаловать в хаос. Рисуй на баннере!' },
-            { emoji: '🤖', user: 'Система', text: 'Тут нет правил, только кланы.' }
-        ],
-        drawColor: '#00ff41'
+<script type="module">
+    // --- ИНИЦИАЛИЗАЦИЯ FIREBASE ---
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, limit } 
+           from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyA07Xc0jZKBAIee0RT9KdJb76l7DpVXYUk",
+        authDomain: "itdsite-8005a.firebaseapp.com",
+        projectId: "itdsite-8005a",
+        storageBucket: "itdsite-8005a.firebasestorage.app",
+        messagingSenderId: "844281239992",
+        appId: "1:844281239992:web:897fc94d58249cb28ad74d"
     };
 
-    // Инициализация
-    window.onload = () => {
-        if (state.userEmoji) {
-            showMain();
-        } else {
-            initEmojiPicker();
-        }
-        renderPosts();
-        initCanvas();
-    };
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
 
-    // Выбор клана
-    function initEmojiPicker() {
-        const items = document.querySelectorAll('.emoji-item');
-        items.forEach(item => {
-            item.onclick = () => {
-                state.userEmoji = item.innerText;
-                localStorage.setItem('itd_emoji', state.userEmoji);
-                showMain();
+    // --- ЛОГИКА ПРИЛОЖЕНИЯ ---
+    let userEmoji = localStorage.getItem('itd_emoji');
+    let userName = 'User_' + Math.floor(Math.random() * 9000);
+
+    const authScreen = document.getElementById('auth-screen');
+    const mainScreen = document.getElementById('main-screen');
+
+    // Проверка входа
+    if (userEmoji) {
+        startApp();
+    } else {
+        document.querySelectorAll('.emoji-btn').forEach(btn => {
+            btn.onclick = () => {
+                userEmoji = btn.innerText;
+                localStorage.setItem('itd_emoji', userEmoji);
+                startApp();
             };
         });
     }
 
-    function showMain() {
-        document.getElementById('auth-screen').classList.add('hidden');
-        document.getElementById('main-interface').classList.remove('hidden');
-        document.getElementById('my-avatar').innerText = state.userEmoji;
-        document.getElementById('username-display').innerText = state.username;
-        // Переинициализация канваса после отображения
-        setTimeout(resizeCanvas, 100);
+    function startApp() {
+        authScreen.classList.remove('active');
+        mainScreen.classList.add('active');
+        document.getElementById('my-avatar').innerText = userEmoji;
+        document.getElementById('my-name').innerText = userName;
+        initCanvas();
+        loadPosts();
     }
 
-    // Логика рисования (Канвас)
-    let canvas, ctx, isDrawing = false;
+    // --- КАНВАС (РИСОВАЛКА) ---
+    let brushColor = '#00ff41';
+    window.setClr = (c) => brushColor = c;
 
     function initCanvas() {
-        canvas = document.getElementById('banner');
-        ctx = canvas.getContext('2d');
-        
-        // Загрузка сохраненного рисунка
-        const savedImage = localStorage.getItem('itd_banner');
-        if (savedImage) {
-            const img = new Image();
-            img.onload = () => ctx.drawImage(img, 0, 0);
-            img.src = savedImage;
-        }
+        const cvs = document.getElementById('canvas');
+        const ctx = cvs.getContext('2d');
+        cvs.width = cvs.offsetWidth;
+        cvs.height = cvs.offsetHeight;
 
-        const start = (e) => {
-            isDrawing = true;
-            draw(e);
+        let drawing = false;
+        const getXY = (e) => {
+            const r = cvs.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return [clientX - r.left, clientY - r.top];
         };
-        const end = () => {
-            isDrawing = false;
-            ctx.beginPath();
-            localStorage.setItem('itd_banner', canvas.toDataURL());
-        };
-        const move = (e) => {
-            if (!isDrawing) return;
-            const rect = canvas.getBoundingClientRect();
-            const x = (e.clientX || e.touches[0].clientX) - rect.left;
-            const y = (e.clientY || e.touches[0].clientY) - rect.top;
 
-            ctx.lineWidth = 4;
+        const draw = (e) => {
+            if (!drawing) return;
+            const [x, y] = getXY(e);
+            ctx.lineWidth = 3;
             ctx.lineCap = 'round';
-            ctx.strokeStyle = state.drawColor;
-
+            ctx.strokeStyle = brushColor;
             ctx.lineTo(x, y);
             ctx.stroke();
             ctx.beginPath();
             ctx.moveTo(x, y);
         };
 
-        canvas.addEventListener('mousedown', start);
-        canvas.addEventListener('touchstart', start);
-        canvas.addEventListener('mousemove', move);
-        canvas.addEventListener('touchmove', move);
-        window.addEventListener('mouseup', end);
-        window.addEventListener('touchend', end);
+        cvs.onmousedown = (e) => { drawing = true; ctx.beginPath(); draw(e); };
+        cvs.ontouchstart = (e) => { drawing = true; ctx.beginPath(); draw(e); };
+        window.onmouseup = () => drawing = false;
+        window.ontouchend = () => drawing = false;
+        cvs.onmousemove = draw;
+        cvs.ontouchmove = draw;
+
+        window.clearCnv = () => ctx.clearRect(0, 0, cvs.width, cvs.height);
     }
 
-    function resizeCanvas() {
-        canvas.width = canvas.offsetWidth;
-        canvas.height = canvas.offsetHeight;
+    // --- РАБОТА С БАЗОЙ (FIREBASE) ---
+    async function sendPost() {
+        const text = document.getElementById('msg').value;
+        if (!text.trim()) return;
+
+        try {
+            await addDoc(collection(db, "posts"), {
+                name: userName,
+                emoji: userEmoji,
+                content: text,
+                time: Date.now()
+            });
+            document.getElementById('msg').value = '';
+        } catch (e) {
+            console.error("Ошибка Firebase: ", e);
+            alert("Нужно настроить Rules в Firebase Console!");
+        }
     }
 
-    function setColor(color) { state.drawColor = color; }
-    function clearCanvas() { 
-        ctx.clearRect(0, 0, canvas.width, canvas.height); 
-        localStorage.removeItem('itd_banner');
-    }
+    document.getElementById('send-btn').onclick = sendPost;
 
-    // Система постов
-    function renderPosts() {
-        const container = document.getElementById('feed-container');
-        container.innerHTML = state.posts.map(post => `
-            <div class="post-card">
-                <div class="post-meta">
-                    <span class="post-emoji">${post.emoji}</span>
-                    <span class="post-username">${post.user}</span>
-                </div>
-                <div class="post-text">${post.text}</div>
-            </div>
-        `).reverse().join('');
-    }
-
-    function addPost() {
-        const input = document.getElementById('post-input');
-        if (!input.value.trim()) return;
-
-        const newPost = {
-            emoji: state.userEmoji,
-            user: state.username,
-            text: input.value
-        };
-
-        state.posts.push(newPost);
-        localStorage.setItem('itd_posts', JSON.stringify(state.posts));
-        input.value = '';
-        renderPosts();
+    function loadPosts() {
+        const q = query(collection(db, "posts"), orderBy("time", "desc"), limit(50));
+        onSnapshot(q, (snap) => {
+            const feed = document.getElementById('feed');
+            feed.innerHTML = '';
+            snap.forEach(doc => {
+                const data = doc.data();
+                feed.innerHTML += `
+                    <div class="post">
+                        <div class="post-head"><span>${data.emoji}</span> ${data.name}</div>
+                        <div class="post-body">${data.content}</div>
+                    </div>
+                `;
+            });
+        });
     }
 </script>
 
